@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WORMAGEDDON</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323:wght@400&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a0f;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'VT323', monospace;
+    color: #7fff00;
+    overflow: hidden;
+  }
+
+  h1 {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 2rem;
+    color: #7fff00;
+    text-shadow: 0 0 20px #7fff00, 0 0 40px #7fff00;
+    letter-spacing: 4px;
+    margin-bottom: 12px;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { text-shadow: 0 0 20px #7fff00, 0 0 40px #7fff00; }
+    50% { text-shadow: 0 0 40px #7fff00, 0 0 80px #7fff00, 0 0 120px #7fff00; }
+  }
+
+  #hud {
+    display: flex;
+    gap: 40px;
+    margin-bottom: 10px;
+    font-size: 1.4rem;
+    color: #aaffaa;
+  }
+
+  .hud-item { display: flex; flex-direction: column; align-items: center; }
+  .hud-label { font-size: 0.9rem; color: #558855; }
+  .hud-value { color: #7fff00; text-shadow: 0 0 8px #7fff00; }
+
+  #multiplier-bar-wrap {
+    width: 600px;
+    height: 8px;
+    background: #1a2a1a;
+    border: 1px solid #2a4a2a;
+    margin-bottom: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  #multiplier-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #7fff00, #00ff88);
+    width: 0%;
+    transition: width 0.1s;
+    box-shadow: 0 0 8px #7fff00;
+  }
+
+  #canvas-wrap {
+    position: relative;
+    border: 2px solid #2a4a2a;
+    box-shadow: 0 0 40px rgba(127,255,0,0.15), inset 0 0 80px rgba(0,0,0,0.8);
+  }
+
+  canvas { display: block; }
+
+  #overlay {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.85);
+    font-family: 'Press Start 2P', monospace;
+  }
+
+  #overlay h2 {
+    font-size: 1.8rem;
+    color: #7fff00;
+    text-shadow: 0 0 20px #7fff00;
+    margin-bottom: 20px;
+  }
+
+  #overlay p {
+    font-size: 0.7rem;
+    color: #aaffaa;
+    line-height: 2;
+    text-align: center;
+  }
+
+  #overlay .final-score {
+    font-size: 1rem;
+    color: #ffff00;
+    text-shadow: 0 0 10px #ffff00;
+    margin: 16px 0;
+  }
+
+  #start-btn {
+    margin-top: 24px;
+    padding: 12px 32px;
+    background: transparent;
+    border: 2px solid #7fff00;
+    color: #7fff00;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 0.8rem;
+    cursor: pointer;
+    text-shadow: 0 0 8px #7fff00;
+    box-shadow: 0 0 16px rgba(127,255,0,0.3);
+    transition: all 0.2s;
+  }
+
+  #start-btn:hover {
+    background: rgba(127,255,0,0.1);
+    box-shadow: 0 0 32px rgba(127,255,0,0.6);
+  }
+
+  #controls-hint {
+    margin-top: 10px;
+    font-size: 0.85rem;
+    color: #446644;
+    text-align: center;
+    line-height: 1.8;
+  }
+</style>
+</head>
+<body>
+
+<h1>WORMAGEDDON</h1>
+
+<div id="hud">
+  <div class="hud-item">
+    <span class="hud-label">SCORE</span>
+    <span class="hud-value" id="score-display">0</span>
+  </div>
+  <div class="hud-item">
+    <span class="hud-label">MULTIPLIER</span>
+    <span class="hud-value" id="mult-display">x1.0</span>
+  </div>
+  <div class="hud-item">
+    <span class="hud-label">SEGMENTS</span>
+    <span class="hud-value" id="seg-display">3</span>
+  </div>
+  <div class="hud-item">
+    <span class="hud-label">AMMO</span>
+    <span class="hud-value" id="ammo-display">10</span>
+  </div>
+</div>
+
+<div id="multiplier-bar-wrap"><div id="multiplier-bar"></div></div>
+
+<div id="canvas-wrap">
+  <canvas id="gameCanvas" width="700" height="500"></canvas>
+  <div id="overlay">
+    <h2>WORMAGEDDON</h2>
+    <p>You are a worm. Survive the insect swarm.</p>
+    <p>Collect segments to grow longer — but bigger = easier target!</p>
+    <p>More segments = higher score multiplier</p>
+    <div class="final-score" id="final-score" style="display:none"></div>
+    <button id="start-btn">START GAME</button>
+    <div id="controls-hint">
+      WASD / ARROWS — Move &nbsp;|&nbsp; SPACE — Shoot (toward mouse)<br>
+      Collect 🟢 segments &nbsp;|&nbsp; Avoid 🔴🟡 insects
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+const TILE = 14;
+let state = 'menu';
+let score = 0, scoreTimer = 0;
+let worm, bullets, insects, segments, particles;
+let ammo, mouseX, mouseY, shootCooldown;
+let keys = {};
+
+canvas.addEventListener('mousemove', e => {
+  const r = canvas.getBoundingClientRect();
+  mouseX = e.clientX - r.left;
+  mouseY = e.clientY - r.top;
+});
+
+document.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space') { e.preventDefault(); tryShoot(); }
+});
+document.addEventListener('keyup', e => keys[e.code] = false);
+
+document.getElementById('start-btn').addEventListener('click', startGame);
+
+function startGame() {
+  document.getElementById('overlay').style.display = 'none';
+  document.getElementById('final-score').style.display = 'none';
+  state = 'playing';
+  score = 0;
+  scoreTimer = 0;
+  ammo = 10;
+  shootCooldown = 0;
+  mouseX = W/2; mouseY = H/2;
+
+  worm = {
+    body: [],
+    dir: {x:1, y:0},
+    speed: 1.8,
+    x: W/2, y: H/2,
+    moveTimer: 0
+  };
+  for(let i=0;i<4;i++) worm.body.push({x: W/2 - i*TILE, y: H/2});
+
+  bullets = [];
+  insects = [];
+  segments = [];
+  particles = [];
+
+  for(let i=0;i<4;i++) spawnInsect();
+  for(let i=0;i<3;i++) spawnSegment();
+
+  requestAnimationFrame(loop);
+}
+
+function getMultiplier() {
+  return Math.max(1, 0.5 + worm.body.length * 0.25);
+}
+
+function spawnInsect() {
+  const types = ['ant','beetle','fly','spider'];
+  const type = types[Math.floor(Math.random()*types.length)];
+  const edge = Math.floor(Math.random()*4);
+  let x,y;
+  if(edge===0){x=Math.random()*W;y=-20;}
+  else if(edge===1){x=W+20;y=Math.random()*H;}
+  else if(edge===2){x=Math.random()*W;y=H+20;}
+  else{x=-20;y=Math.random()*H;}
+  const speeds = {ant:1.2, beetle:0.8, fly:2.2, spider:1.5};
+  insects.push({x,y, type, speed:speeds[type], hp: type==='beetle'?3:1, maxHp: type==='beetle'?3:1, wanderTimer:Math.random()*60, angle:0});
+}
+
+function spawnSegment() {
+  segments.push({
+    x: 40 + Math.random()*(W-80),
+    y: 40 + Math.random()*(H-80),
+    pulse: Math.random()*Math.PI*2
+  });
+}
+
+function tryShoot() {
+  if(shootCooldown > 0 || ammo <= 0) return;
+  const head = worm.body[0];
+  const dx = mouseX - head.x, dy = mouseY - head.y;
+  const len = Math.hypot(dx,dy) || 1;
+  bullets.push({x:head.x, y:head.y, vx:dx/len*9, vy:dy/len*9, life:80});
+  ammo--;
+  shootCooldown = 8;
+  // muzzle flash particle
+  for(let i=0;i<5;i++) particles.push({x:head.x,y:head.y,vx:(Math.random()-0.5)*4+dx/len*3,vy:(Math.random()-0.5)*4+dy/len*3,life:12,color:'#ffff00',r:3});
+}
+
+let last = 0;
+function loop(ts) {
+  if(state !== 'playing') return;
+  const dt = Math.min((ts - last)/16.67, 3);
+  last = ts;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function update(dt) {
+  // Direction
+  let dx=0,dy=0;
+  if(keys['ArrowLeft']||keys['KeyA']) dx=-1;
+  if(keys['ArrowRight']||keys['KeyD']) dx=1;
+  if(keys['ArrowUp']||keys['KeyW']) dy=-1;
+  if(keys['ArrowDown']||keys['KeyS']) dy=1;
+  if(dx!==0||dy!==0) { const l=Math.hypot(dx,dy); worm.dir={x:dx/l,y:dy/l}; }
+
+  // Move worm
+  worm.moveTimer += dt;
+  if(worm.moveTimer > 6) {
+    worm.moveTimer = 0;
+    const newHead = {x: worm.body[0].x + worm.dir.x*TILE, y: worm.body[0].y + worm.dir.y*TILE};
+    // wrap
+    newHead.x = ((newHead.x % W) + W) % W;
+    newHead.y = ((newHead.y % H) + H) % H;
+    worm.body.unshift(newHead);
+    worm.body.pop();
+  }
+
+  // Score over time
+  scoreTimer += dt;
+  if(scoreTimer > 30) {
+    scoreTimer = 0;
+    score += Math.ceil(getMultiplier());
+  }
+
+  // Shoot cooldown
+  if(shootCooldown > 0) shootCooldown -= dt;
+
+  // Bullets
+  for(let b of bullets) { b.x+=b.vx*dt; b.y+=b.vy*dt; b.life-=dt; }
+  bullets = bullets.filter(b=>b.life>0 && b.x>-20 && b.x<W+20 && b.y>-20 && b.y<H+20);
+
+  // Collect segments
+  const head = worm.body[0];
+  segments = segments.filter(s => {
+    s.pulse += 0.05*dt;
+    if(Math.hypot(s.x-head.x, s.y-head.y) < 18) {
+      // add segment
+      const tail = worm.body[worm.body.length-1];
+      worm.body.push({...tail});
+      score += 25;
+      ammo += 3;
+      for(let i=0;i<12;i++) particles.push({x:s.x,y:s.y,vx:(Math.random()-0.5)*6,vy:(Math.random()-0.5)*6,life:25,color:'#7fff00',r:4});
+      spawnSegment();
+      return false;
+    }
+    return true;
+  });
+
+  // Insects AI
+  for(let ins of insects) {
+    ins.wanderTimer -= dt;
+    // Chase worm head
+    const tx = head.x, ty = head.y;
+    let adx = tx-ins.x, ady = ty-ins.y;
+    const dist = Math.hypot(adx,ady)||1;
+    adx/=dist; ady/=dist;
+
+    // Fly does erratic
+    if(ins.type==='fly') {
+      if(ins.wanderTimer<0){ins.wanderTimer=20;ins.jx=(Math.random()-0.5)*3;ins.jy=(Math.random()-0.5)*3;}
+      ins.x += (adx*ins.speed + (ins.jx||0)*0.5)*dt;
+      ins.y += (ady*ins.speed + (ins.jy||0)*0.5)*dt;
+    } else {
+      ins.x += adx*ins.speed*dt;
+      ins.y += ady*ins.speed*dt;
+    }
+    ins.angle = Math.atan2(ady, adx);
+  }
+
+  // Bullet-insect collision
+  for(let b of bullets) {
+    for(let ins of insects) {
+      if(Math.hypot(b.x-ins.x, b.y-ins.y) < 14) {
+        ins.hp--;
+        b.life = 0;
+        for(let i=0;i<8;i++) particles.push({x:ins.x,y:ins.y,vx:(Math.random()-0.5)*5,vy:(Math.random()-0.5)*5,life:20,color:insectColor(ins.type),r:3});
+        if(ins.hp<=0) {
+          ins.dead = true;
+          score += 50 * Math.ceil(getMultiplier());
+          ammo = Math.min(ammo+2, 30);
+          for(let i=0;i<16;i++) particles.push({x:ins.x,y:ins.y,vx:(Math.random()-0.5)*8,vy:(Math.random()-0.5)*8,life:35,color:'#ff6600',r:5});
+          setTimeout(spawnInsect, 2000);
+        }
+      }
+    }
+  }
+  insects = insects.filter(i=>!i.dead);
+
+  // Insect-worm collision
+  for(let ins of insects) {
+    for(let seg of worm.body) {
+      if(Math.hypot(ins.x-seg.x, ins.y-seg.y) < 12) {
+        // Remove tail segment or die
+        if(worm.body.length > 1) {
+          worm.body.pop();
+          ins.dead = true;
+          score = Math.max(0, score - 30);
+          for(let i=0;i<10;i++) particles.push({x:seg.x,y:seg.y,vx:(Math.random()-0.5)*6,vy:(Math.random()-0.5)*6,life:20,color:'#ff3333',r:4});
+          setTimeout(spawnInsect, 1500);
+        } else {
+          gameover();
+          return;
+        }
+        break;
+      }
+    }
+  }
+
+  // Particles
+  for(let p of particles) { p.x+=p.vx*dt; p.y+=p.vy*dt; p.life-=dt; p.r*=0.95; }
+  particles = particles.filter(p=>p.life>0);
+
+  // Spawn more insects as score grows
+  if(insects.length < Math.min(3+Math.floor(score/500), 12) && Math.random() < 0.002*dt) spawnInsect();
+  if(segments.length < 4 && Math.random() < 0.005*dt) spawnSegment();
+
+  // Update HUD
+  const mult = getMultiplier();
+  document.getElementById('score-display').textContent = Math.floor(score);
+  document.getElementById('mult-display').textContent = 'x'+mult.toFixed(1);
+  document.getElementById('seg-display').textContent = worm.body.length;
+  document.getElementById('ammo-display').textContent = ammo;
+  document.getElementById('multiplier-bar').style.width = Math.min(100, (mult-1)/4*100)+'%';
+}
+
+function insectColor(type) {
+  return {ant:'#ff4444',beetle:'#aa44ff',fly:'#ffaa00',spider:'#ff6644'}[type]||'#ff4444';
+}
+
+function draw() {
+  ctx.fillStyle = '#050810';
+  ctx.fillRect(0,0,W,H);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(127,255,0,0.04)';
+  ctx.lineWidth = 1;
+  for(let x=0;x<W;x+=TILE*2){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=TILE*2){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  // Segments to collect
+  for(let s of segments) {
+    const glow = 0.6+0.4*Math.sin(s.pulse);
+    ctx.save();
+    ctx.shadowBlur = 20*glow;
+    ctx.shadowColor = '#7fff00';
+    ctx.fillStyle = `rgba(127,255,0,${glow})`;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 7+2*Math.sin(s.pulse), 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(s.x-2, s.y-2, 2, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+    // label
+    ctx.fillStyle = 'rgba(127,255,0,0.7)';
+    ctx.font = '10px VT323, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('+SEG', s.x, s.y-12);
+  }
+
+  // Worm
+  for(let i=worm.body.length-1;i>=0;i--) {
+    const seg = worm.body[i];
+    const t = i/worm.body.length;
+    const r = i===0 ? 10 : 8 - t*3;
+    const green = Math.floor(180+75*t);
+    ctx.save();
+    if(i===0) { ctx.shadowBlur = 16; ctx.shadowColor = '#7fff00'; }
+    ctx.fillStyle = i===0 ? '#bfff40' : `rgb(${Math.floor(60+t*40)}, ${green}, 0)`;
+    ctx.beginPath();
+    ctx.arc(seg.x, seg.y, Math.max(r,4), 0, Math.PI*2);
+    ctx.fill();
+
+    // Eyes on head
+    if(i===0) {
+      ctx.fillStyle = '#111';
+      const ex = Math.cos(Math.atan2(worm.dir.y,worm.dir.x)+0.5)*5;
+      const ey = Math.sin(Math.atan2(worm.dir.y,worm.dir.x)+0.5)*5;
+      ctx.beginPath();ctx.arc(seg.x+ex,seg.y+ey,2.5,0,Math.PI*2);ctx.fill();
+      const ex2 = Math.cos(Math.atan2(worm.dir.y,worm.dir.x)-0.5)*5;
+      const ey2 = Math.sin(Math.atan2(worm.dir.y,worm.dir.x)-0.5)*5;
+      ctx.beginPath();ctx.arc(seg.x+ex2,seg.y+ey2,2.5,0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Insects
+  for(let ins of insects) {
+    ctx.save();
+    ctx.translate(ins.x, ins.y);
+    ctx.rotate(ins.angle);
+    const c = insectColor(ins.type);
+    ctx.shadowBlur = 12; ctx.shadowColor = c;
+
+    if(ins.type==='ant') {
+      ctx.fillStyle = c;
+      ctx.beginPath();ctx.ellipse(0,0,10,6,0,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.ellipse(-12,0,7,5,0,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.ellipse(8,0,5,4,0,0,Math.PI*2);ctx.fill();
+      // legs
+      ctx.strokeStyle=c; ctx.lineWidth=1.5;
+      for(let l=-1;l<=1;l++) { ctx.beginPath();ctx.moveTo(l*4,-6);ctx.lineTo(l*6-3,-14);ctx.stroke(); ctx.beginPath();ctx.moveTo(l*4,6);ctx.lineTo(l*6-3,14);ctx.stroke(); }
+    } else if(ins.type==='beetle') {
+      ctx.fillStyle = c;
+      ctx.beginPath();ctx.ellipse(0,0,13,9,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='rgba(0,0,0,0.3)';
+      ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(0,9);ctx.stroke();
+    } else if(ins.type==='fly') {
+      ctx.fillStyle = c;
+      ctx.beginPath();ctx.ellipse(0,0,8,5,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='rgba(200,230,255,0.5)';
+      ctx.beginPath();ctx.ellipse(-5,-4,10,4,Math.PI/4,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.ellipse(-5,4,10,4,-Math.PI/4,0,Math.PI*2);ctx.fill();
+    } else { // spider
+      ctx.fillStyle = c;
+      ctx.beginPath();ctx.arc(0,0,8,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=c;ctx.lineWidth=2;
+      for(let l=0;l<4;l++) {
+        const a = l/4*Math.PI;
+        ctx.beginPath();ctx.moveTo(Math.cos(a)*8,Math.sin(a)*8);ctx.lineTo(Math.cos(a)*18,Math.sin(a)*18);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(-Math.cos(a)*8,-Math.sin(a)*8);ctx.lineTo(-Math.cos(a)*18,-Math.sin(a)*18);ctx.stroke();
+      }
+    }
+    // hp bar
+    if(ins.maxHp>1) {
+      ctx.fillStyle='#333';ctx.fillRect(-13,12,26,4);
+      ctx.fillStyle=c;ctx.fillRect(-13,12,26*(ins.hp/ins.maxHp),4);
+    }
+    ctx.restore();
+  }
+
+  // Bullets
+  for(let b of bullets) {
+    ctx.save();
+    ctx.shadowBlur = 12; ctx.shadowColor = '#ffff00';
+    ctx.fillStyle = '#ffff00';
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, 4, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Particles
+  for(let p of particles) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.life/35);
+    ctx.fillStyle = p.color;
+    ctx.shadowBlur = 8; ctx.shadowColor = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Crosshair
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,100,0.7)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();ctx.moveTo(mouseX-10,mouseY);ctx.lineTo(mouseX+10,mouseY);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(mouseX,mouseY-10);ctx.lineTo(mouseX,mouseY+10);ctx.stroke();
+  ctx.beginPath();ctx.arc(mouseX,mouseY,6,0,Math.PI*2);ctx.stroke();
+  ctx.restore();
+}
+
+function gameover() {
+  state = 'menu';
+  const ov = document.getElementById('overlay');
+  ov.style.display = 'flex';
+  ov.querySelector('h2').textContent = 'YOU DIED';
+  document.getElementById('final-score').style.display = 'block';
+  document.getElementById('final-score').textContent = 'SCORE: '+Math.floor(score);
+  document.getElementById('start-btn').textContent = 'PLAY AGAIN';
+}
+</script>
+</body>
+</html>
